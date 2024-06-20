@@ -22,6 +22,7 @@
 #include "../../nxp/common/pfuze.h"
 #include <mmc.h>
 #include <splash.h>
+#include <command.h>
 
 DECLARE_GLOBAL_DATA_PTR;
 
