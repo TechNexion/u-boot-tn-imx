@@ -173,7 +173,8 @@ git_clone() {
 	info_msg "Finish clone $id finish"
 }
 
-install_firmware() {
+install_firmware()
+{
 	cd ${script_dir}
 	#Get and Build NXP imx-mkimage tool
 	git_clone "imx-mkimage" "https://github.com/nxp-imx/imx-mkimage.git" "${BRANCH_VER}" "${MKIMAGE_SRC_GIT_ID}" "${script_dir}/${MKIMAGE_DIR}"
@@ -294,7 +295,8 @@ install_firmware() {
 }
 
 
-install_uboot_dtb() {
+install_uboot_dtb()
+{
 	#Copy uboot binary
 	cd ${TWD}
 	if [ "${SOC_DIR}" == "iMX93" ] || [ "${SOC_DIR}" == "iMX91" ] || [ "${SOC_DIR}" == "iMX95" ] ; then
@@ -308,7 +310,12 @@ install_uboot_dtb() {
 
 	#Copy SPL binary
 	cd ${TWD}
-	copy_file spl/u-boot-spl.bin ${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/
+	if [ -f spl/u-boot-spl.bin ] ; then
+		cp spl/u-boot-spl.bin ${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/
+	else
+		printf "Cannot find spl/u-boot-spl.bin. Please build u-boot first! \n"
+		exit -1
+	fi
 
 	#Copy device tree file
 	cd ${TWD}
@@ -321,6 +328,7 @@ install_uboot_dtb() {
 		fi
 	done
 
+
 }
 
 fetch_oei() {
@@ -328,10 +336,11 @@ fetch_oei() {
 }
 
 fetch_sm() {
-	git_clone "imx-sm" "${IMX_SM_GIT_REPO}" "${IMX_SM_BRANCH_VER}" "${IMX_SM_BRANCH_VER}" "${script_dir}/${FIRMWARE_DIR}/imx-sm"
+	git_clone "imx-sm" "${IMX_SM_GIT_REPO}" "${IMX_SM_BRANCH_VER}" "origin/${IMX_SM_BRANCH_VER}" "${script_dir}/${FIRMWARE_DIR}/imx-sm"
 }
 
-prepare_arm_toolchain() {
+prepare_arm_toolchain()
+{
 	cd ${script_dir}/${FIRMWARE_DIR} && FWD=`pwd`
 	if [ -d arm-gnu-toolchain-*-x86_64-arm-none-eabi ] ; then
 		return
@@ -348,7 +357,8 @@ prepare_arm_toolchain() {
 	info_msg "Fails to fetch ARM toolchain"
 }
 
-generate_sm_image() {
+generate_sm_image()
+{
 	cd ${script_dir}/${FIRMWARE_DIR} && FWD=`pwd`
 
 	if [ -d arm-gnu-toolchain-*-x86_64-arm-none-eabi ] ; then
@@ -357,13 +367,15 @@ generate_sm_image() {
 		printf "Cannot find ARM toolchain \n"
 	fi
 	pushd ${script_dir}/${FIRMWARE_DIR}/imx-sm
-	run_cmd "Build imx-sm" "yes" "make -j$(nproc) config=${IMX_SM_CONFIG}"
+	run_cmd "Build imx-sm" "no" "make -j$(nproc) config=${IMX_SM_CONFIG} clean"
+	run_cmd "Build imx-sm" "yes" "make -j$(nproc) config=${IMX_SM_CONFIG} all"
 	# run_cmd "M33_IMAGE elf to bin" "yes" "arm-none-eabi-objcopy -O binary ./build/mx95evk/m33_image.elf ./m33_image.bin"
 	copy_file "build/mx95evk/m33_image.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
 	popd
 }
 
-generate_oei_image() {
+generate_oei_image()
+{
 	cd ${script_dir}/${FIRMWARE_DIR} && FWD=`pwd`
 
 	if [ -d arm-gnu-toolchain-*-x86_64-arm-none-eabi ] ; then
@@ -376,6 +388,14 @@ generate_oei_image() {
 	cd imx-oei
 	run_cmd "Build imx-oei" "yes" "make -j$(nproc) board=${IMX_OEI_CONFIG} oei=ddr r=${SILICON_REV} DEBUG=1"
 	copy_file "build/${IMX_OEI_CONFIG}/ddr/oei-m33-ddr.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
+}
+
+u_boot_build() {
+	info_msg "Start build u-boot"
+	cd ${script_dir}
+	run_cmd "Build imx-boot iMX95 config" "yes" "make edm-imx95_defconfig"
+	run_cmd "Build imx-boot iMX95"        "yes" "make -j$(nproc)"
+	info_msg "finish build u-boot"
 }
 
 u_boot_build() {
@@ -399,8 +419,6 @@ generate_imx_boot() {
 	else
 		run_cmd "Generate ${MKIMAGE_TARGET} image" "yes" "make -j$(nproc) SOC=${SOC_TARGET} dtbs=\"${DTBS}\" ${MKIMAGE_TARGET}"
 	fi
-
-	info_msg "Build UBOOT finish"
 }
 
 flash_imx_boot() {
@@ -409,7 +427,7 @@ flash_imx_boot() {
      echo "$DRIVE doesn't exist !!!"
      exit
 	fi
-	sudo umount ${DRIVE}?
+	sudo umount ${DRIVE}
 	sleep 0.1
 	run_cmd "Flash ${MKIMAGE_TARGET} imsge" "yes" "sudo dd if=${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/${IMX_BOOT} of=${DRIVE} bs=1k seek=${IMX_BOOT_SEEK} oflag=dsync status=progress"
 	sleep 2
@@ -555,8 +573,13 @@ do
 			echo "Clean ${FIRMWARE_DIR} ${MKIMAGE_DIR}..."
 			exit
 			;;
+		i) 	echo "Flash to $DRIVE"
+		    setup_platform
+		    flash_imx_boot
+		    exit
+			;;
 		I)
-		   export NOT_BUILD=1
+		   export NOT_FLASH=1
 		   ;;
 		?|h)
 			usage
@@ -581,21 +604,18 @@ fi
 
 setup_platform
 print_settings
-
-if [ "$NOT_BUILD" != "1" ]; then
-	install_firmware
-	if [ "${SOC_DIR}" == "iMX95" ]; then
-		fetch_oei
-		fetch_sm
-		prepare_arm_toolchain
-		generate_oei_image
-		generate_sm_image
-		u_boot_build
-	fi
-	install_uboot_dtb
-	generate_imx_boot
+install_firmware
+if [ "${SOC_DIR}" == "iMX95" ]; then
+	fetch_oei
+	fetch_sm
+	prepare_arm_toolchain
+	generate_oei_image
+	generate_sm_image
+	u_boot_build
 fi
+install_uboot_dtb
+generate_imx_boot
 
-if [ "$DRIVE" != "/dev/sdX" ]; then
+if [ "$NOT_FLASH" != "1" ]; then
 	flash_imx_boot
 fi
