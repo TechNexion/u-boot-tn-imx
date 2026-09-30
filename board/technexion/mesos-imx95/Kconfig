@@ -1,0 +1,12 @@
+if TARGET_MESOS_IMX95
+
+config SYS_BOARD
+	default "mesos-imx95"
+
+config SYS_VENDOR
+	default "technexion"
+
+config SYS_CONFIG_NAME
+	default "mesos-imx95"
+
+endif

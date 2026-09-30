@@ -355,9 +355,11 @@ generate_sm_image() {
 		printf "Cannot find ARM toolchain \n"
 	fi
 	pushd ${script_dir}/${FIRMWARE_DIR}/imx-sm
+	board=$(echo ${DTBS} | sed -E 's/^[^-]+-(.*)\.dtb$/\1/')
+	[ "${board}" == "mesos" ] && IMX_SM_CONFIG="mesos-imx95" && board=mesos-imx95 || board=mx95evk
 	run_cmd "Build imx-sm" "yes" "make -j$(nproc) config=${IMX_SM_CONFIG}"
 	# run_cmd "M33_IMAGE elf to bin" "yes" "arm-none-eabi-objcopy -O binary ./build/mx95evk/m33_image.elf ./m33_image.bin"
-	copy_file "build/mx95evk/m33_image.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
+	copy_file "build/${board}/m33_image.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
 	popd
 }
 
@@ -553,9 +555,11 @@ usage() {
 	- lpddr5_evl_a1
 	※ lpddr4x_multi,lpddr4x_2g, lpddr4x_8g => not ready
 
-
 	* EDGE-Ai-IMX95:
 	./install_uboot_imx8.sh -b imx95-edge-ai.dtb -d /dev/sdX
+
+	* MESOS-IMX95:
+	./install_uboot_imx8.sh -b imx95-mesos.dtb -m lpddr4x_multi_board -d /dev/sdX
 "
 }
 
