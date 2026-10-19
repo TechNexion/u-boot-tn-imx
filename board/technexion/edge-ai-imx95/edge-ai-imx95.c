@@ -282,13 +282,13 @@ static u8 board_get_ddr_code(void)
 int board_phys_sdram_size(phys_size_t *size)
 {
 	switch (board_get_ddr_code()) {
-	case LPDDR5_4GB:
+	case LPDDR5_CPU19_4GB:
 		*size = PHYS_SDRAM_SIZE + SZ_2G;
 		break;
-	case LPDDR5_8GB:
+	case LPDDR5_CPU19_8GB:
 		*size = PHYS_SDRAM_SIZE + SZ_6G;
 		break;
-	case LPDDR5_16GB:
+	case LPDDR5_CPU19_16GB:
 		*size = PHYS_SDRAM_SIZE + PHYS_SDRAM_2_SIZE;
 		break;
 	default:
