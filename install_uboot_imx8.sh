@@ -180,7 +180,7 @@ git_clone() {
 is_ddr4() {
 	local ddr_type=${DDR_TYPE}
 	case $ddr_type in
-		lpddr4x_multi | lpddr4x_2g | lpddr4x_4g | lpddr4x_8g) echo "1";;
+		lpddr4x_multi_board | lpddr4x_multi | lpddr4x_2g | lpddr4x_4g | lpddr4x_8g) echo "1";;
 		*) echo "0" ;;
 	esac
 }
@@ -369,12 +369,11 @@ ddr_type_to_ddr_config() {
 
   case $ddr_type in
 	lpddr4x_multi)   ddr_conf="lpddr4x_multi"                             ;;
-	lpddr4x_2g)      ddr_conf="lpddr4x_4266mbps_train_timing_2gb"         ;;
+	lpddr4x_multi_board)ddr_conf="lpddr4x_multi_board"                    ;;
 	lpddr4x_4g)      ddr_conf="lpddr4x_4266mbps_train_timing_4gb"         ;;
-	lpddr4x_8g)      ddr_conf="lpddr4x_4266mbps_train_timing_8gb"         ;;
 	lpddr5_multi)    ddr_conf="lpddr5_multi"                              ;;
 	lpddr5_4g)       ddr_conf="lpddr5_6400mbps_train_timing_4gb"          ;;
-	lpddr4_8g)       ddr_conf="lpddr5_6400mbps_train_timing_8gb"          ;;
+	lpddr5_8g)       ddr_conf="lpddr5_6400mbps_train_timing_8gb"          ;;
 	lpddr5_16g)      ddr_conf="lpddr5_6400mbps_train_timing_16gb"         ;;
 	lpddr5_evl_a1)   ddr_conf="XIMX95LPD5EVK19_6400mbps_train_timing_a1"  ;;
 	*)               ddr_conf="lpddr5_multi" ;;
