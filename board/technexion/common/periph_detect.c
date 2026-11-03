@@ -628,6 +628,57 @@ static int _prepare_camera_serializer(u8 bus_index, u8 i2c_addr)
 	return 0;
 }
 
+#define MAX96717_I2C_SRC_A		0x42
+#define MAX96717_I2C_DST_A		0x43
+#define VLS_EXPANDER_ALIAS_ADDR		0x5f
+
+/*
+ * There is an expander at 0x25 on the baseboard which would conflict with the one on FAKRA.
+ * Configure the serializer to listen to alias address 0x5f and route it to the expander at 0x25.
+ */
+static struct udevice* _map_cam_expander(int bus_idx, uint *addr)
+{
+	struct udevice* ser;
+
+	if (!IS_ENABLED(CONFIG_TARGET_EDM_IMX95) || *addr != 0x25)
+		return NULL;
+
+	ser = _check_i2c_dev(bus_idx, MAX96717_I2C_ADDR);
+	if (ser == NULL)
+		ser = _reset_moved_serializer(bus_idx, MAX96717_I2C_ADDR);
+	if (ser == NULL)
+		return NULL;
+
+	i2c_set_chip_offset_len(ser, 2);
+	dm_i2c_reg_write(ser, MAX96717_I2C_SRC_A, VLS_EXPANDER_ALIAS_ADDR << 1);
+	dm_i2c_reg_write(ser, MAX96717_I2C_DST_A, *addr << 1);
+	*addr = VLS_EXPANDER_ALIAS_ADDR;
+
+	return ser;
+}
+
+static void _unmap_cam_expander(struct udevice *ser)
+{
+	if (ser == NULL)
+		return;
+
+	dm_i2c_reg_write(ser, MAX96717_I2C_SRC_A, 0);
+	dm_i2c_reg_write(ser, MAX96717_I2C_DST_A, 0);
+}
+
+static struct udevice* _check_cam_dev(int bus_idx, uint addr)
+{
+	struct udevice* ser, *udev;
+
+	ser = _map_cam_expander(bus_idx, &addr);
+	if (IS_ENABLED(CONFIG_TARGET_EDM_IMX95) && addr == 0x25)
+		return NULL;
+	udev = _check_i2c_dev(bus_idx, addr);
+	_unmap_cam_expander(ser);
+
+	return udev;
+}
+
 static int _detect_camera(const tn_camera_chk_t *list, size_t count) {
 	int i = 0, ret = -1;
 	char *cam_autodetect = env_get("cameraautodetect");
@@ -666,7 +717,7 @@ static int _detect_camera(const tn_camera_chk_t *list, size_t count) {
 			 * camera is controlled through an IO expander.
 			 */
 			if ((list[i].exclude_i2c_addr > 0) &&
-			    (_check_i2c_dev(list[i].i2c_bus_index,
+			    (_check_cam_dev(list[i].i2c_bus_index,
 					    list[i].exclude_i2c_addr) != NULL)) {
 				tn_debug("Exclusive address 0x%02x detected, skip %s\n",
 					 list[i].exclude_i2c_addr,
@@ -682,7 +733,7 @@ static int _detect_camera(const tn_camera_chk_t *list, size_t count) {
 			}
 		}
 		else if ((list[i].io_expander_addr > 0) &&
-		    (_check_i2c_dev(list[i].i2c_bus_index,
+		    (_check_cam_dev(list[i].i2c_bus_index,
 				    list[i].io_expander_addr) == NULL)) {
 			tn_debug("Required IO expander 0x%02x not found, skip %s\n",
 				 list[i].io_expander_addr,
@@ -691,11 +742,15 @@ static int _detect_camera(const tn_camera_chk_t *list, size_t count) {
 			continue;
 		}
 		else if ((list[i].io_expander_addr > 0) &&
-		    (_check_i2c_dev(list[i].i2c_bus_index,
+		    (_check_cam_dev(list[i].i2c_bus_index,
 				    list[i].io_expander_addr) != NULL)) {
+			uint addr = list[i].io_expander_addr;
+			struct udevice *ser;
+
+			ser = _map_cam_expander(list[i].i2c_bus_index, &addr);
 			ret = _prepare_camera_io_expander(
-				list[i].i2c_bus_index,
-				list[i].io_expander_addr);
+				list[i].i2c_bus_index, addr);
+			_unmap_cam_expander(ser);
 			if (ret)
 				tn_debug("Skip IO expander 0x%02x on i2c#%d: %d\n",
 					list[i].io_expander_addr,
@@ -722,7 +777,7 @@ static int _detect_camera(const tn_camera_chk_t *list, size_t count) {
 		/* Check the exclusive address belonging to this camera rule. */
 		if ((list[i].exclude_i2c_addr > 0) &&
 			(list[i].exclude_i2c_addr != list[i].i2c_addr) &&
-			(_check_i2c_dev(list[i].i2c_bus_index,
+			(_check_cam_dev(list[i].i2c_bus_index,
 				list[i].exclude_i2c_addr) != NULL)) {
 			tn_debug("Exclusive address 0x%02x detected, skip %s\n",
 				list[i].exclude_i2c_addr, list[i].ov_name);
