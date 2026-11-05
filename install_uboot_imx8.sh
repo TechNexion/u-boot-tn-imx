@@ -32,8 +32,8 @@ TWD=`pwd`
 ATF_BOOT_UART_BASE="0x30890000"
 
 # Config for i.mx95
-IMX_SM_GIT_REPO="${IMX_SM_GIT_REPO:-https://github.com/nxp-imx/imx-sm.git}"
-IMX_SM_BRANCH_VER="${IMX_SM_BRANCH_VER:-lf-6.18.37-2.1.0}"
+IMX_SM_GIT_REPO="${IMX_SM_GIT_REPO:-https://github.com/TechNexion/imx-sm.git}"
+IMX_SM_BRANCH_VER="${IMX_SM_BRANCH_VER:-tn-imx_6.18.37_2.1.0}"
 IMX_SM_CONFIG="${IMX_SM_CONFIG:-mx95evk}"
 IMX_OEI_GIT_REPO="${IMX_OEI_GIT_REPO:-https://github.com/TechNexion/imx-oei.git}"
 # imx-oei need to change local server"
