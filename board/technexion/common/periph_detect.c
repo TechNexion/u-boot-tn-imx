@@ -702,9 +702,13 @@ static int _detect_camera(const tn_camera_chk_t *list, size_t count) {
 
 		tn_debug("Check %s - i2c#%d 0x%02x\n", list[i].ov_name, list[i].i2c_bus_index, list[i].i2c_addr);
 
-		/* EDM-i.MX95 has a baseboard expander at 0x25. */
-		if (IS_ENABLED(CONFIG_TARGET_EDM_IMX95) &&
-		    strstr(list[i].ov_name, "-gm2-") &&
+		/*
+		 * GMSL camera overlays need the deserializer. Other devices
+		 * can answer at the camera's expander or serializer address
+		 * without it: the EDM-i.MX95 baseboard has an expander at
+		 * 0x25, and AXON-WIZARD has a power monitor at 0x40 on CSI1.
+		 */
+		if (strstr(list[i].ov_name, "-gm2-") &&
 		    !_check_i2c_dev(list[i].i2c_bus_index,
 				    MAX96724_I2C_ADDR)) {
 			_remove_dtoverlay(list[i].ov_name);
