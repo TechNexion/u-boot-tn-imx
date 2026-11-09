@@ -219,6 +219,10 @@ static void update_hostname(void)
 	sprintf(buff, "systemd.hostname=mesos-v%d",
 		HW_GET_BOARD_ID == MESOS_V1600 ? 1600 : 1300);
 	env_set("hostname_def", buff);
+
+	sprintf(buff, "imx95-mesos-v%d.dtb",
+		HW_GET_BOARD_ID == MESOS_V1600 ? 1600 : 1300);
+	env_set("fdtfile", buff);
 }
 
 int board_late_init(void)
