@@ -25,9 +25,18 @@
 #include <dm/uclass.h>
 #include <dm/uclass-internal.h>
 #include <command.h>
+#include <asm/global_data.h>
+#include <asm/io.h>
 #include "mesos-imx95-ddr.h"
 
+DECLARE_GLOBAL_DATA_PTR;
 extern int board_fix_fdt_fuse(void *fdt);
+
+#define HW_GET_CODE     (readl(OCRAM_NON_SECURE_BASE_ADDR))
+#define HW_GET_DDR_SIZE (1 << ((gd->board_type & 0x0F) - 1))
+#define HW_GET_DDR_TYPE ((gd->board_type & 0x0F0) >> 4)
+#define HW_GET_DDR_CODE (gd->board_type & 0x0FF)
+#define HW_GET_BOARD_ID ((gd->board_type & 0xFF0000) >> 16)
 
 #if CONFIG_IS_ENABLED(EFI_HAVE_CAPSULE_SUPPORT)
 #define IMX_BOOT_IMAGE_GUID \
@@ -203,10 +212,21 @@ void board_late_mmc_env_init(void)
 	run_command(cmd, 0);
 }
 
+static void update_hostname(void)
+{
+	char buff[50];
+
+	sprintf(buff, "systemd.hostname=mesos-v%d",
+		HW_GET_BOARD_ID == MESOS_V1600 ? 1600 : 1300);
+	env_set("hostname_def", buff);
+}
+
 int board_late_init(void)
 {
 	if (IS_ENABLED(CONFIG_ENV_IS_IN_MMC))
 		board_late_mmc_env_init();
+
+	update_hostname();
 
 	env_set("sec_boot", "no");
 #ifdef CONFIG_AHAB_BOOT
@@ -257,16 +277,11 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 }
 #endif
 
-static u8 board_get_ddr_code(void)
-{
-	return (readl(OCRAM_NON_SECURE_BASE_ADDR));
-}
-
 int board_phys_sdram_size(phys_size_t *size)
 {
-	u8 code = board_get_ddr_code();
-	pr_info("DDR type code:%d\n", code);
-	switch (code) {
+	gd->board_type = HW_GET_CODE;
+
+	switch (HW_GET_DDR_CODE) {
 		case LPDDR5_CPU19_4GB:
 			*size = PHYS_SDRAM_SIZE + SZ_2G;
 			break;
