@@ -34,6 +34,14 @@ enum {
 	DDR_UNKNOWN = 0xffff,
 };
 
+enum {
+	TELOS_1700  = 0x00,
+	MESOS_V1600 = 0x04,
+	MESOS_V1300 = 0x05,
+
+	BOARD_ID_NOT_SUPPORT = 0xFF,
+};
+
 #define OCRAM_NON_SECURE_BASE_ADDR 0x0204C0000
 
 #endif /* __MESOS_IMX95_DDR_H */
