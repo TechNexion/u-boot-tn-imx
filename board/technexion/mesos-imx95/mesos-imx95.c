@@ -19,24 +19,21 @@
 #include <mmc.h>
 #include <power/regulator.h>
 #include <scmi_agent.h>
+#include <scmi_protocols.h>
+#include <scmi_nxp_protocols.h>
 #include "../dts/upstream/src/arm64/freescale/imx95-power.h"
 #include <i2c.h>
 #include <asm/arch/sys_proto.h>
 #include <dm/uclass.h>
 #include <dm/uclass-internal.h>
 #include <command.h>
-#include <asm/global_data.h>
 #include <asm/io.h>
 #include "mesos-imx95-ddr.h"
 
-DECLARE_GLOBAL_DATA_PTR;
 extern int board_fix_fdt_fuse(void *fdt);
 
-#define HW_GET_CODE     (readl(OCRAM_NON_SECURE_BASE_ADDR))
-#define HW_GET_DDR_SIZE (1 << ((gd->board_type & 0x0F) - 1))
-#define HW_GET_DDR_TYPE ((gd->board_type & 0x0F0) >> 4)
-#define HW_GET_DDR_CODE (gd->board_type & 0x0FF)
-#define HW_GET_BOARD_ID ((gd->board_type & 0xFF0000) >> 16)
+#define MESOS_SCMI_CTRL_HW_INFO  (BIT(15) | 2)
+#define MESOS_SCMI_CONTROL_GET   0x4
 
 #if CONFIG_IS_ENABLED(EFI_HAVE_CAPSULE_SUPPORT)
 #define IMX_BOOT_IMAGE_GUID \
@@ -212,25 +209,69 @@ void board_late_mmc_env_init(void)
 	run_command(cmd, 0);
 }
 
-static void update_hostname(void)
+static int get_hw_info(u32 *value)
+{
+	u32 ctrl_id = MESOS_SCMI_CTRL_HW_INFO;
+	struct {
+		s32 status;
+		u32 num_values;
+		u32 value;
+	} out = { 0 };
+	struct scmi_msg msg = {
+		.protocol_id = SCMI_PROTOCOL_ID_IMX_MISC,
+		.message_id = MESOS_SCMI_CONTROL_GET,
+		.in_msg = (u8 *)&ctrl_id,
+		.in_msg_sz = sizeof(ctrl_id),
+		.out_msg = (u8 *)&out,
+		.out_msg_sz = sizeof(out),
+	};
+	struct udevice *dev;
+	int ret;
+
+	ret = uclass_get_device_by_name(UCLASS_CLK, "protocol@14", &dev);
+	if (ret)
+		return ret;
+
+	ret = devm_scmi_process_msg(dev, &msg);
+	if (ret)
+		return ret;
+	if (out.status)
+		return scmi_to_linux_errno(out.status);
+	if (out.num_values != 1)
+		return -EPROTO;
+
+	*value = out.value;
+	return 0;
+}
+
+static void update_hostname(u32 hw_info)
 {
 	char buff[50];
 
 	sprintf(buff, "systemd.hostname=mesos-v%d",
-		HW_GET_BOARD_ID == MESOS_V1600 ? 1600 : 1300);
+		((hw_info >> 16) & 0xff) == MESOS_V1600 ? 1600 : 1300);
 	env_set("hostname_def", buff);
 
 	sprintf(buff, "imx95-mesos-v%d.dtb",
-		HW_GET_BOARD_ID == MESOS_V1600 ? 1600 : 1300);
+		((hw_info >> 16) & 0xff) == MESOS_V1600 ? 1600 : 1300);
 	env_set("fdtfile", buff);
 }
 
 int board_late_init(void)
 {
+	u32 hw_info;
+	int ret;
+
+	ret = get_hw_info(&hw_info);
+	if (ret) {
+		printf("Failed to get OEI board code from SM: %d\n", ret);
+		return ret;
+	}
+
 	if (IS_ENABLED(CONFIG_ENV_IS_IN_MMC))
 		board_late_mmc_env_init();
 
-	update_hostname();
+	update_hostname(hw_info);
 
 	env_set("sec_boot", "no");
 #ifdef CONFIG_AHAB_BOOT
@@ -283,9 +324,20 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 
 int board_phys_sdram_size(phys_size_t *size)
 {
-	gd->board_type = HW_GET_CODE;
+	u32 hw_info;
+	int ret;
 
-	switch (HW_GET_DDR_CODE) {
+	if (!size)
+		return -EINVAL;
+	*size = 0;
+
+	ret = get_hw_info(&hw_info);
+	if (ret) {
+		printf("Failed to get OEI board/DDR code from SM: %d\n", ret);
+		return ret;
+	}
+
+	switch (hw_info & 0xff) {
 		case LPDDR5_CPU19_4GB:
 			*size = PHYS_SDRAM_SIZE + SZ_2G;
 			break;
@@ -307,8 +359,8 @@ int board_phys_sdram_size(phys_size_t *size)
 			break;
 
 		default:
-			puts("Unknown DDR type!!!\n");
-			break;
+			printf("Unknown DDR code from SM: 0x%08x\n", hw_info);
+			return -EINVAL;
 	}
 
 	return 0;
