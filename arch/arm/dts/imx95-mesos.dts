@@ -36,6 +36,13 @@
 		};
 	};
 
+	mesos_phy_ctrl: mesos-phy-ctrl {
+		compatible = "technexion,mesos-phy-ctrl";
+		pinctrl-names = "default";
+		pinctrl-0 = <&pinctrl_eth_phy_reset>;
+		reset-gpios = <&gpio4 15 GPIO_ACTIVE_LOW>;
+	};
+
 	cm7: imx95-cm7 {
 		compatible = "fsl,imx95-cm7";
 		mboxes = <&mu7 0 1
@@ -254,6 +261,12 @@
 		fsl,pins = <
 			IMX95_PAD_UART1_RXD__AONMIX_TOP_LPUART1_RX		0x31e
 			IMX95_PAD_UART1_TXD__AONMIX_TOP_LPUART1_TX		0x31e
+		>;
+	};
+
+	pinctrl_eth_phy_reset: eth-phy-reset-grp {
+		fsl,pins = <
+			IMX95_PAD_ENET2_MDIO__GPIO4_IO_BIT15 0x31e
 		>;
 	};
 
