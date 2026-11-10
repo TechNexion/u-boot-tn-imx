@@ -17,6 +17,8 @@
 #include <mmc.h>
 #include <power/regulator.h>
 #include <scmi_agent.h>
+#include <scmi_protocols.h>
+#include <scmi_nxp_protocols.h>
 #include "../dts/upstream/src/arm64/freescale/imx95-power.h"
 #include <asm/arch/sys_proto.h>
 #include <i2c.h>
@@ -24,6 +26,33 @@
 #include <dm/uclass-internal.h>
 #include <command.h>
 #include "edge-ai-imx95-ddr.h"
+
+extern int board_fix_fdt_fuse(void *fdt);
+
+/* Board control index 8 in the edm-imx95 SM, with the board flag set. */
+#define IMX95_SCMI_CTRL_HW_INFO  (BIT(15) | 8)
+#define IMX95_SCMI_CONTROL_GET   0x4
+
+#if CONFIG_IS_ENABLED(EFI_HAVE_CAPSULE_SUPPORT)
+#define IMX_BOOT_IMAGE_GUID \
+	EFI_GUID(0x2c4db6b3, 0x0b15, 0x4a36, 0xbe, 0xae, \
+		 0x1e, 0xa1, 0x35, 0x46, 0x4f, 0x5b)
+
+struct efi_fw_image fw_images[] = {
+	{
+		.image_type_id = IMX_BOOT_IMAGE_GUID,
+		.fw_name = u"EDM-IMX95-RAW",
+		.image_index = 1,
+	},
+};
+
+struct efi_capsule_update_info update_info = {
+	.dfu_string = "mmc 0=flash-bin raw 0 0x2000 mmcpart 1",
+	.num_images = ARRAY_SIZE(fw_images),
+	.images = fw_images,
+};
+#endif /* EFI_HAVE_CAPSULE_SUPPORT */
+
 
 enum typec_cc_polarity {
 	TYPEC_POLARITY_CC1,
@@ -376,14 +405,57 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 }
 #endif
 
-static u8 board_get_ddr_code(void)
+static int get_hw_info(u32 *value)
 {
-	return (readl(OCRAM_NON_SECURE_BASE_ADDR));
+	u32 ctrl_id = IMX95_SCMI_CTRL_HW_INFO;
+	struct {
+		s32 status;
+		u32 num_values;
+		u32 value;
+	} out = { 0 };
+	struct scmi_msg msg = {
+		.protocol_id = SCMI_PROTOCOL_ID_IMX_MISC,
+		.message_id = IMX95_SCMI_CONTROL_GET,
+		.in_msg = (u8 *)&ctrl_id,
+		.in_msg_sz = sizeof(ctrl_id),
+		.out_msg = (u8 *)&out,
+		.out_msg_sz = sizeof(out),
+	};
+	struct udevice *dev;
+	int ret;
+
+	ret = uclass_get_device_by_name(UCLASS_CLK, "protocol@14", &dev);
+	if (ret)
+		return ret;
+
+	ret = devm_scmi_process_msg(dev, &msg);
+	if (ret)
+		return ret;
+	if (out.status)
+		return scmi_to_linux_errno(out.status);
+	if (out.num_values != 1)
+		return -EPROTO;
+
+	*value = out.value;
+	return 0;
 }
 
 int board_phys_sdram_size(phys_size_t *size)
 {
-	switch (board_get_ddr_code()) {
+	u32 hw_info;
+	int ret;
+
+	if (!size)
+		return -EINVAL;
+	*size = 0;
+
+	ret = get_hw_info(&hw_info);
+	if (ret) {
+		printf("Failed to get OEI board/DDR code from SM: %d\n", ret);
+		return ret;
+	}
+
+	switch (hw_info & 0xff) {
 	case LPDDR5_CPU19_4GB:
 		*size = PHYS_SDRAM_SIZE + SZ_2G;
 		break;
@@ -394,8 +466,8 @@ int board_phys_sdram_size(phys_size_t *size)
 		*size = PHYS_SDRAM_SIZE + PHYS_SDRAM_2_SIZE;
 		break;
 	default:
-		puts("Unknown DDR type!!!\n");
-		break;
+		printf("Unknown DDR code from SM: 0x%08x\n", hw_info);
+		return -EINVAL;
 	}
 
 	return 0;

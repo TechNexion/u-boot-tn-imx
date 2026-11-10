@@ -365,7 +365,7 @@ generate_sm_image() {
 	pushd ${script_dir}/${FIRMWARE_DIR}/imx-sm
 	if [ -z "${IMX_SM_CONFIG}" ]; then
 		case " ${DTBS} " in
-			*" imx95-edm-evm.dtb "*) IMX_SM_CONFIG="edm-imx95" ;;
+			*" imx95-edm-evm.dtb "*|*" imx95-edge-ai.dtb "*) IMX_SM_CONFIG="edm-imx95" ;;
 			*) IMX_SM_CONFIG="mx95evk" ;;
 		esac
 	fi
