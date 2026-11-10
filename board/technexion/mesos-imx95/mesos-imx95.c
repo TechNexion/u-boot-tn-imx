@@ -29,6 +29,8 @@
 #include <command.h>
 #include <asm/io.h>
 #include "mesos-imx95-ddr.h"
+#include <dm.h>
+#include <stdio.h>
 
 extern int board_fix_fdt_fuse(void *fdt);
 
@@ -140,6 +142,35 @@ static void __maybe_unused netc_regulator_enable(const char *devname, bool enabl
 	}
 }
 
+static int mesos_phy_reset(void)
+{
+	struct gpio_desc reset_gpio;
+	ofnode node;
+	int ret;
+
+	node = ofnode_path("/mesos-phy-ctrl");
+	if (!ofnode_valid(node)) {
+		printf("PHY control node not found\n");
+		return -ENODEV;
+	}
+
+	ret = gpio_request_by_name_nodev(node, "reset-gpios",
+				0, &reset_gpio,
+				GPIOD_IS_OUT);
+	if (ret) {
+		printf("Failed to request PHY reset GPIO: %d\n", ret);
+		return ret;
+	}
+	/* Assert reset */
+	dm_gpio_set_value(&reset_gpio, 1);
+	mdelay(35);
+	dm_gpio_set_value(&reset_gpio, 0);
+	mdelay(75);
+	dm_gpio_free(NULL, &reset_gpio);
+
+	return 0;
+}
+
 void netc_init(void)
 {
 	int ret;
@@ -153,6 +184,8 @@ void netc_init(void)
 		printf("SCMI_POWWER_STATE_SET Failed for NETC MIX\n");
 		return;
 	}
+
+	mesos_phy_reset();
 }
 
 int board_init(void)
