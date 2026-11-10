@@ -34,7 +34,7 @@ ATF_BOOT_UART_BASE="0x30890000"
 # Config for i.mx95
 IMX_SM_GIT_REPO="https://github.com/TechNexion/imx-sm.git"
 IMX_SM_BRANCH_VER="tn-imx-6.12.49-2.2.0"
-IMX_SM_CONFIG="mx95evk"
+IMX_SM_CONFIG=""
 IMX_OEI_GIT_REPO="https://github.com/TechNexion/imx-oei.git"
 IMX_OEI_BRANCH_VER="tn-imx_6.12.49_2.2.0"
 IMX_OEI_CONFIG="edm-imx95"
@@ -363,9 +363,14 @@ generate_sm_image() {
 		printf "Cannot find ARM toolchain \n"
 	fi
 	pushd ${script_dir}/${FIRMWARE_DIR}/imx-sm
+	if [ -z "${IMX_SM_CONFIG}" ]; then
+		case " ${DTBS} " in
+			*" imx95-edm-evm.dtb "*) IMX_SM_CONFIG="edm-imx95" ;;
+			*) IMX_SM_CONFIG="mx95evk" ;;
+		esac
+	fi
 	run_cmd "Build imx-sm" "yes" "make -j$(nproc) config=${IMX_SM_CONFIG}"
-	# run_cmd "M33_IMAGE elf to bin" "yes" "arm-none-eabi-objcopy -O binary ./build/mx95evk/m33_image.elf ./m33_image.bin"
-	copy_file "build/mx95evk/m33_image.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
+	copy_file "build/${IMX_SM_CONFIG}/m33_image.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
 	popd
 }
 
