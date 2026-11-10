@@ -34,7 +34,7 @@ ATF_BOOT_UART_BASE="0x30890000"
 # Config for i.mx95
 IMX_SM_GIT_REPO="${IMX_SM_GIT_REPO:-https://github.com/TechNexion/imx-sm.git}"
 IMX_SM_BRANCH_VER="${IMX_SM_BRANCH_VER:-tn-imx_6.18.37_2.1.0}"
-IMX_SM_CONFIG="${IMX_SM_CONFIG:-mx95evk}"
+IMX_SM_CONFIG="${IMX_SM_CONFIG:-}"
 IMX_OEI_GIT_REPO="${IMX_OEI_GIT_REPO:-https://github.com/TechNexion/imx-oei.git}"
 # imx-oei need to change local server"
 IMX_OEI_BRANCH_VER="${IMX_OEI_BRANCH_VER:-tn-imx_6.18.37_2.1.0}"
@@ -355,11 +355,15 @@ generate_sm_image() {
 		printf "Cannot find ARM toolchain \n"
 	fi
 	pushd ${script_dir}/${FIRMWARE_DIR}/imx-sm
-	board=$(echo ${DTBS} | sed -E 's/^[^-]+-(.*)\.dtb$/\1/')
-	[ "${board}" == "mesos" ] && IMX_SM_CONFIG="mesos-imx95" && board=mesos-imx95 || board=mx95evk
+	if [ -z "${IMX_SM_CONFIG}" ]; then
+		case " ${DTBS} " in
+			*" imx95-mesos.dtb "*) IMX_SM_CONFIG="mesos-imx95" ;;
+			*" imx95-edm-evm.dtb "*) IMX_SM_CONFIG="edm-imx95" ;;
+			*) IMX_SM_CONFIG="mx95evk" ;;
+		esac
+	fi
 	run_cmd "Build imx-sm" "yes" "make -j$(nproc) config=${IMX_SM_CONFIG}"
-	# run_cmd "M33_IMAGE elf to bin" "yes" "arm-none-eabi-objcopy -O binary ./build/mx95evk/m33_image.elf ./m33_image.bin"
-	copy_file "build/${board}/m33_image.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
+	copy_file "build/${IMX_SM_CONFIG}/m33_image.bin" "${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/"
 	popd
 }
 
