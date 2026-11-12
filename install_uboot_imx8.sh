@@ -330,10 +330,7 @@ fetch_sm() {
 }
 
 prepare_arm_toolchain() {
-	cd ${script_dir}/${FIRMWARE_DIR} && FWD=`pwd`
-	if [ -d arm-gnu-toolchain-*-x86_64-arm-none-eabi ] ; then
-		return
-	fi
+	cd "${script_dir}/${FIRMWARE_DIR}" || error_msg "Cannot find firmware directory"
 
 	if [ -f imx-sm/sm/makefiles/common.mak ] ; then
 		ARM_TOOLCHAIN_VER=$(grep "TC_VERSION ?=" imx-sm/sm/makefiles/common.mak | cut -d'=' -f2 | xargs)
@@ -341,9 +338,17 @@ prepare_arm_toolchain() {
 	if [ -z "${ARM_TOOLCHAIN_VER}" ] ; then
 		ARM_TOOLCHAIN_VER=${ARM_TOOLCHAIN_VER_DEFAULT}
 	fi
-	wget "https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_TOOLCHAIN_VER}/binrel/arm-gnu-toolchain-${ARM_TOOLCHAIN_VER}-x86_64-arm-none-eabi.tar.xz"
-	tar xvf arm-gnu-toolchain-${ARM_TOOLCHAIN_VER}-x86_64-arm-none-eabi.tar.xz
-	info_msg "Fails to fetch ARM toolchain"
+	local toolchain="arm-gnu-toolchain-${ARM_TOOLCHAIN_VER}-x86_64-arm-none-eabi"
+	local archive="${toolchain}.tar.xz"
+	if [ -d "$toolchain" ]; then
+		return
+	fi
+	if [ ! -s "$archive" ]; then
+		wget -O "${archive}.part" "https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_TOOLCHAIN_VER}/binrel/${archive}" &&
+			mv "${archive}.part" "$archive" || error_msg "Fails to fetch ARM toolchain"
+	fi
+	info_msg "Extracting ${archive}..."
+	tar xf "$archive" || error_msg "Fails to extract ARM toolchain"
 }
 
 generate_sm_image() {
@@ -470,7 +475,7 @@ flash_imx_boot() {
 
 usage() {
 	echo -e "\nUsage: install_uboot_imx8mq.sh
-	Optional parameters: [-d disk-path] [-b DTBS_name] [-s rev] [-t] [-c] [-h]"
+	Optional parameters: [-d disk-path] [-b DTBS_name] [-s rev] [-t] [-c] [-k] [-h]"
 	echo "
 	* This script is used to download required firmware files, generate and flash bootable u-boot binary
 	*
@@ -483,6 +488,7 @@ usage() {
 				Options for i.mx95: 8gb(default), 4gb, 16gb
 	* [-t]: target u-boot binary is without HDMI firmware
 	* [-c]: clean temporary directory
+	* [-k]: clean temporary directory, keep ARM GCC tar archives, and exit
 	* [-h]: help
 
 	For example:
@@ -551,12 +557,11 @@ usage() {
 
 	* EDM-IMX95:
 	./install_uboot_imx8.sh -b imx95-edm-evm.dtb -d /dev/sdX
-	./install_uboot_imx8.sh -b imx95-edm-evm.dtb -m lpddr4x_4g -d /dev/sdX
+	./install_uboot_imx8.sh -b imx95-edm-evm.dtb -m lpddr4x_multi -d /dev/sdX
 	- Memory type options:
 	- lpddr4x_multi, lpddr4x_2g, lpddr4x_4g, lpddr4x_8g
 	- lpddr5_multi, lpddr5_4g, lpddr4_8g, lpddr5_16g
 	- lpddr5_evl_a1
-	※ lpddr4x_multi,lpddr4x_2g, lpddr4x_8g => not ready
 
 	* EDGE-Ai-IMX95:
 	./install_uboot_imx8.sh -b imx95-edge-ai.dtb -d /dev/sdX
@@ -589,7 +594,7 @@ if [ $# -eq 0 ]; then
 	exit 1
 fi
 
-while getopts "tcfhd:s:b:r:iICm:" OPTION
+while getopts "tckfhd:s:b:r:iICm:" OPTION
 do
 	case $OPTION in
 		d)  DRIVE="$OPTARG"
@@ -615,6 +620,15 @@ do
 			popd
 
 			echo "Clean ${FIRMWARE_DIR} ${MKIMAGE_DIR}..."
+			exit
+			;;
+		k)  if [ -d "${FIRMWARE_DIR}" ]; then
+				find "${FIRMWARE_DIR}" -mindepth 1 -maxdepth 1 \
+					! \( -type f -name 'arm-gnu-toolchain-*-x86_64-arm-none-eabi.tar.xz' \) \
+					-exec rm -rf -- {} + || exit 1
+			fi
+			rm -rf -- "${MKIMAGE_DIR}" ./out || exit 1
+			echo "Clean ${FIRMWARE_DIR} ${MKIMAGE_DIR}, keeping ARM GCC tar archives..."
 			exit
 			;;
 		c)  rm -rf ${FIRMWARE_DIR} ${MKIMAGE_DIR} ./out
