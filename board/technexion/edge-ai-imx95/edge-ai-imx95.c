@@ -465,6 +465,15 @@ int board_phys_sdram_size(phys_size_t *size)
 	case LPDDR5_CPU19_16GB:
 		*size = PHYS_SDRAM_SIZE + PHYS_SDRAM_2_SIZE;
 		break;
+	case LPDDR4X_CPU19_2GB: case LPDDR4X_CPU15_2GB:
+		*size = PHYS_SDRAM_SIZE;
+		break;
+	case LPDDR4X_CPU19_4GB: case LPDDR4X_CPU15_4GB:
+		*size = PHYS_SDRAM_SIZE + SZ_2G;
+		break;
+	case LPDDR4X_CPU19_8GB: case LPDDR4X_CPU15_8GB:
+		*size = PHYS_SDRAM_SIZE + SZ_6G;
+		break;
 	default:
 		printf("Unknown DDR code from SM: 0x%08x\n", hw_info);
 		return -EINVAL;
