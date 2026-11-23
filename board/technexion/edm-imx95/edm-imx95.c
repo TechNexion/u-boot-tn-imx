@@ -33,6 +33,7 @@
 #include <phy.h>
 
 extern int board_fix_fdt_fuse(void *fdt);
+static int get_hw_info(u32 *value);
 
 /* Board control index 8 in the edm-imx95 SM, with the board flag set. */
 #define IMX95_SCMI_CTRL_HW_INFO  (BIT(15) | 8)
@@ -414,6 +415,27 @@ int board_late_init(void)
 }
 
 #ifdef CONFIG_OF_BOARD_SETUP
+static void update_hostname(u32 hw_id)
+{
+	char buff[50];
+
+	sprintf(buff, "systemd.hostname=edm-imx95%s",
+		((hw_id & 0x00f0) == 0) ? "" : "-r");
+	env_set("hostname_def", buff);
+}
+
+static void fixup_linux_model(u32 hw_id, void *blob)
+{
+	const char* model = "TechNexion EDM-IMX95-R and EVM baseboard";
+
+	if ((hw_id & 0xF0) == 0) {
+		return;
+	}
+
+	/* The root node is at offset 0. */
+	fdt_setprop(blob, 0, "model", model, strlen(model) + 1);
+}
+
 int ft_board_setup(void *blob, struct bd_info *bd)
 {
 	char *p, *b, *s;
@@ -421,6 +443,13 @@ int ft_board_setup(void *blob, struct bd_info *bd)
 	int i, ret = 0;
 	u64 base[CONFIG_NR_DRAM_BANKS] = {0};
 	u64 size[CONFIG_NR_DRAM_BANKS] = {0};
+	u32 hw_id;
+
+	ret = get_hw_info(&hw_id);
+	if (ret == 0) {
+		fixup_linux_model(hw_id, blob);
+		update_hostname(hw_id);
+	}
 
 	p = env_get("jh_root_mem");
 	if (!p)
