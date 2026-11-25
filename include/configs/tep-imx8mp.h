@@ -137,7 +137,7 @@
 	"m7boot=fatload mmc ${mmcdev}:${mmcpart} ${loadaddr} ${m7image}; " \
 	"cp.b ${loadaddr} ${m7loadaddr} ${filesize}; " \
 	"dcache flush; bootaux ${m7loadaddr}\0" \
-	"mmcdev="__stringify(CONFIG_SYS_MMC_ENV_DEV)"\0" \
+	"mmcdev="__stringify(CONFIG_ENV_MMC_DEVICE_INDEX)"\0" \
 	"mmcpart=1\0" \
 	"mmcroot=" CONFIG_MMCROOT " rootwait rw\0" \
 	"cameraautodetect=yes\0"\
