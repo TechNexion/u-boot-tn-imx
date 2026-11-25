@@ -106,9 +106,9 @@
 		"else " \
 			"setenv memsize cma=96M; " \
 		"fi\0" \
-	"mmcdev=" __stringify(CONFIG_SYS_MMC_ENV_DEV) "\0" \
+	"mmcdev=" __stringify(CONFIG_ENV_MMC_DEVICE_INDEX) "\0" \
 	"mmcpart=" __stringify(SYS_MMC_IMG_LOAD_PART) "\0" \
-	"mmcrootdev=/dev/mmcblk" __stringify(CONFIG_SYS_MMC_ENV_DEV) "\0" \
+	"mmcrootdev=/dev/mmcblk" __stringify(CONFIG_ENV_MMC_DEVICE_INDEX) "\0" \
 	"mmcroot=" CONFIG_MMCROOT " rootwait rw\0" \
 	"mmcautodetect=yes\0" \
 	"mmcargs=setenv bootargs console=${console},${baudrate} " \

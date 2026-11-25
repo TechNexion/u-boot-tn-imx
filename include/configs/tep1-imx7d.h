@@ -153,7 +153,7 @@ extern size_t uart_base_reg_addr;
 	"fdt_addr=0x83000000\0" \
 	"boot_fdt=try\0" \
 	"ip_dyn=yes\0" \
-	"mmcdev=" __stringify(CONFIG_SYS_MMC_ENV_DEV) "\0" \
+	"mmcdev=" __stringify(CONFIG_ENV_MMC_DEVICE_INDEX) "\0" \
 	"mmcpart=" __stringify(SYS_MMC_IMG_LOAD_PART) "\0" \
 	"mmcautodetect=yes\0" \
 	"searchbootdev=" \
