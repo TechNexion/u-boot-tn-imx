@@ -276,13 +276,32 @@ static int get_hw_info(u32 *value)
 static void update_hostname(u32 hw_info)
 {
 	char buff[50];
+	int model = ((hw_info >> 16) & 0xff) == MESOS_V1600 ? 1600 : 1300;
+	int memory_code = 0;
 
-	sprintf(buff, "systemd.hostname=mesos-v%d",
-		((hw_info >> 16) & 0xff) == MESOS_V1600 ? 1600 : 1300);
+	switch (hw_info & 0xff) {
+	case LPDDR5_CPU19_2GB:
+	case LPDDR4X_CPU15_2GB:
+	case LPDDR4X_CPU19_2GB:
+		memory_code = 20;
+		break;
+	case LPDDR5_CPU19_4GB:
+	case LPDDR4X_CPU15_4GB:
+	case LPDDR4X_CPU19_4GB:
+		memory_code = 40;
+		break;
+	case LPDDR5_CPU19_8GB:
+	case LPDDR4X_CPU15_8GB:
+	case LPDDR4X_CPU19_8GB:
+		memory_code = 80;
+		break;
+	}
+
+	snprintf(buff, sizeof(buff), "systemd.hostname=mesos-v%d",
+		 model + memory_code);
 	env_set("hostname_def", buff);
 
-	sprintf(buff, "imx95-mesos-v%d.dtb",
-		((hw_info >> 16) & 0xff) == MESOS_V1600 ? 1600 : 1300);
+	snprintf(buff, sizeof(buff), "imx95-mesos-v%d.dtb", model);
 	env_set("fdtfile", buff);
 }
 
