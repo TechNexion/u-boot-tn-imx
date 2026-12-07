@@ -276,7 +276,7 @@ static int get_hw_info(u32 *value)
 static void update_hostname(u32 hw_info)
 {
 	char buff[50];
-	int model = ((hw_info >> 16) & 0xff) == MESOS_V1600 ? 1600 : 1300;
+	int model = ((hw_info >> 8) & 0xff) == MESOS_V1600 ? 1600 : 1300;
 	int memory_code = 0;
 
 	switch (hw_info & 0xff) {
