@@ -317,7 +317,11 @@ install_uboot_dtb() {
 	cd ${TWD}
 	for DTB in ${DTBS}
 	do
-		copy_file ${UBOOT_OUT_DIR}/arch/arm/dts/${DTB} ${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/
+		if [ -f ${UBOOT_OUT_DIR}/arch/arm/dts/${DTB} ]; then
+			copy_file ${UBOOT_OUT_DIR}/arch/arm/dts/${DTB} ${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/
+		else
+			copy_file ${UBOOT_OUT_DIR}/dts/upstream/src/arm64/freescale/${DTB} ${TWD}/${MKIMAGE_DIR}/${SOC_DIR}/
+		fi
 	done
 }
 
